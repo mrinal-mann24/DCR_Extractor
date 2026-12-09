@@ -1,0 +1,20 @@
+services:
+  dcr-extractor:
+    build: .
+    container_name: dcr-extractor
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:3031:5000"
+    environment:
+      DCR_DATA_DIR: /data
+    volumes:
+      - ./data:/data:ro
+    mem_limit: 1g
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.dcr-extractor.rule=Host(`dcr.187-127-173-25.sslip.io`)"
+      - "traefik.http.routers.dcr-extractor.entrypoints=websecure"
+      - "traefik.http.routers.dcr-extractor.tls.certresolver=letsencrypt"
+      - "traefik.http.routers.dcr-extractor.middlewares=dcr-auth"
+      - "traefik.http.middlewares.dcr-auth.basicauth.users=admin:$$apr1$$ptgdrFtK$$pqgt2OQvBTGssar6Rz2nD1"
+      - "traefik.http.services.dcr-extractor.loadbalancer.server.url=http://127.0.0.1:3031"

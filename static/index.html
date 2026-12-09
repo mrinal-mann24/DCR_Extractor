@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DCR Extractor | PDFs in, Excel out</title>
+<meta name="description" content="Drop a folder of Distributor Collection Report PDFs and get one checked Excel sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,900;1,9..144,600;1,9..144,900&family=Press+Start+2P&family=Space+Grotesk:wght@400;500;700&family=VT323&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#111; --paper:#fff4d6; --white:#fff; --pink:#ff5ca8; --yellow:#ffd93d; --mint:#4de0a8; --sky:#5ab8ff;
+  --violet:#a58bff; --orange:#ff8a3d; --red:#ff4d4d; --grey:#bdb7a4;
+  --bw:3px; --sh:6px; --r:14px;
+  --display:'Fraunces',Georgia,'Times New Roman',serif;
+  --body:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --pixel:'Press Start 2P',ui-monospace,Consolas,monospace;
+  --mono:'VT323',ui-monospace,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.5;
+  background-image:radial-gradient(rgba(17,17,17,.16) 1.5px,transparent 1.6px);background-size:24px 24px;overflow-x:hidden}
+svg.px{shape-rendering:crispEdges;image-rendering:pixelated;display:block}
+a{color:inherit}
+::selection{background:var(--pink);color:var(--ink)}
+:focus-visible{outline:4px solid var(--violet);outline-offset:3px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px}
+section{padding:84px 0}
+h1,h2,h3{font-family:var(--display);font-weight:900;line-height:1.02;margin:0;letter-spacing:-.02em}
+h2{font-size:clamp(2.2rem,5vw,3.8rem)}
+h3{font-size:1.5rem}
+em{font-style:italic;font-weight:600}
+.pixel{font-family:var(--pixel);text-transform:uppercase;letter-spacing:.02em}
+.eyebrow{font-family:var(--pixel);font-size:11px;display:inline-block;margin-bottom:18px}
+
+/* ---------- building blocks ---------- */
+.card{background:var(--white);border:var(--bw) solid var(--ink);border-radius:var(--r);box-shadow:var(--sh) var(--sh) 0 var(--ink);
+  padding:24px;position:relative;transition:transform .12s steps(3),box-shadow .12s steps(3)}
+.card.hov:hover{transform:translate(-4px,-4px) rotate(-.6deg);box-shadow:10px 10px 0 var(--ink)}
+.c-yellow{background:var(--yellow)} .c-pink{background:var(--pink)} .c-mint{background:var(--mint)} .c-sky{background:var(--sky)}
+.c-violet{background:var(--violet)} .c-orange{background:var(--orange)} .c-white{background:var(--white)} .c-paper{background:var(--paper)}
+.btn{display:inline-flex;align-items:center;gap:10px;font-family:var(--body);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.04em;
+  padding:14px 22px;background:var(--yellow);color:var(--ink);border:var(--bw) solid var(--ink);border-radius:12px;box-shadow:5px 5px 0 var(--ink);
+  cursor:pointer;text-decoration:none;transition:transform .08s steps(2),box-shadow .08s steps(2);user-select:none}
+.btn:hover{transform:translate(-2px,-2px);box-shadow:7px 7px 0 var(--ink)}
+.btn:active{transform:translate(5px,5px);box-shadow:0 0 0 var(--ink)}
+.btn[disabled]{opacity:.5;cursor:not-allowed;transform:none;box-shadow:5px 5px 0 var(--ink)}
+.btn.pink{background:var(--pink)} .btn.mint{background:var(--mint)} .btn.white{background:var(--white)} .btn.ink{background:var(--ink);color:var(--white)}
+.btn.big{font-size:18px;padding:18px 30px;border-radius:14px}
+.btn.small{font-size:13px;padding:8px 14px;box-shadow:3px 3px 0 var(--ink)}
+.btn.small:hover{box-shadow:5px 5px 0 var(--ink)}
+.sticker{display:inline-block;font-family:var(--pixel);font-size:10px;padding:8px 10px;background:var(--white);border:var(--bw) solid var(--ink);
+  border-radius:8px;box-shadow:3px 3px 0 var(--ink);transform:rotate(-3deg)}
+mark{background:var(--yellow);padding:0 .12em;border:3px solid var(--ink);border-radius:8px;box-decoration-break:clone;-webkit-box-decoration-break:clone;
+  display:inline-block;transform:rotate(-1.5deg);line-height:1.08}
+.hl-pink{background:var(--pink)} .hl-mint{background:var(--mint)} .hl-sky{background:var(--sky)}
+.reveal{opacity:0;transform:translateY(24px)} .reveal.in{opacity:1;transform:none;transition:opacity .35s steps(5),transform .35s steps(5)}
+
+/* ---------- nav ---------- */
+nav.top{position:sticky;top:0;z-index:50;background:var(--paper);border-bottom:var(--bw) solid var(--ink)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;height:68px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;font-family:var(--display);font-weight:900;font-size:1.45rem}
+.brand .logo{transition:transform .2s steps(4)} .brand:hover .logo{transform:rotate(-12deg) scale(1.1)}
+.navlinks{display:flex;gap:6px;margin-left:auto}
+.navlinks a{font-weight:700;text-decoration:none;padding:8px 12px;border:3px solid transparent;border-radius:10px}
+.navlinks a:hover{border-color:var(--ink);background:var(--yellow);box-shadow:3px 3px 0 var(--ink)}
+.led{display:inline-flex;align-items:center;gap:8px;font-family:var(--pixel);font-size:9px;padding:9px 11px;background:var(--white);
+  border:var(--bw) solid var(--ink);border-radius:10px;box-shadow:3px 3px 0 var(--ink)}
+.led i{width:12px;height:12px;background:var(--grey);border:2px solid var(--ink);display:block}
+.led.on i{background:var(--mint);animation:blink 1.2s steps(2) infinite} .led.off i{background:var(--red)}
+@keyframes blink{50%{opacity:.35}}
+
+/* ---------- hero ---------- */
+.hero{padding:56px 0 70px}
+.hero .grid{display:grid;grid-template-columns:1.15fr 1fr;gap:44px;align-items:center}
+.hero h1{font-size:clamp(2.6rem,5.4vw,4.7rem);margin:6px 0 22px}
+.hero h1 .l{display:block}
+.hero p.lead{font-size:1.25rem;max-width:34ch;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:16px;align-items:center}
+.tags{display:flex;flex-wrap:wrap;gap:10px;margin-top:30px}
+.tag{font-family:var(--pixel);font-size:9px;padding:8px 10px;border:3px solid var(--ink);border-radius:8px;background:var(--white)}
+.scene{height:430px;overflow:hidden;padding:0;background:var(--sky);cursor:pointer}
+.scene .cloud{position:absolute;animation:drift 22s linear infinite;opacity:.95}
+.scene .cloud.c2{top:70px;animation-duration:30s;animation-delay:-12s}
+@keyframes drift{from{transform:translateX(-120px)}to{transform:translateX(560px)}}
+.scene .ground{position:absolute;left:0;right:0;bottom:0;height:78px;border-top:var(--bw) solid var(--ink);
+  background:repeating-linear-gradient(90deg,#2fbf71 0 16px,#29ad66 16px 32px)}
+.scene .ground::after{content:"";position:absolute;left:0;right:0;top:18px;bottom:0;background:repeating-linear-gradient(90deg,#9a6b3f 0 16px,#8a5d35 16px 32px)}
+.scene .mascot{position:absolute;left:50%;bottom:62px;transform:translateX(-50%);animation:bob 1.2s steps(3) infinite}
+@keyframes bob{50%{transform:translateX(-50%) translateY(-10px)}}
+.scene .mascot .band{position:absolute;left:19%;top:46%;width:62%;text-align:center;color:#fff;font-family:var(--pixel);font-size:11px;pointer-events:none}
+.scene .flyer{position:absolute;bottom:92px;left:-10px;animation:fly 3.6s steps(14) infinite}
+.scene .flyer.f2{animation-delay:-1.2s;bottom:140px} .scene .flyer.f3{animation-delay:-2.4s;bottom:70px}
+@keyframes fly{0%{transform:translateX(0) rotate(-8deg) scale(1);opacity:1}70%{opacity:1}100%{transform:translateX(250px) rotate(12deg) scale(.2);opacity:0}}
+.scene .sheet{position:absolute;right:34px;bottom:78px;animation:pop 3.6s steps(6) infinite;transform-origin:bottom}
+@keyframes pop{0%,45%{transform:scale(0)}60%{transform:scale(1.15)}70%,100%{transform:scale(1)}}
+.scene .coin{position:absolute;right:120px;top:120px;animation:spin 1.4s steps(4) infinite}
+@keyframes spin{50%{transform:scaleX(.15)}}
+.scene .star{position:absolute;animation:twinkle 1.6s steps(2) infinite}
+@keyframes twinkle{50%{transform:scale(.5) rotate(20deg)}}
+.bubble{position:absolute;left:50%;top:34px;transform:translateX(-50%);font-family:var(--pixel);font-size:10px;background:var(--white);padding:12px 14px;
+  border:var(--bw) solid var(--ink);border-radius:10px;box-shadow:4px 4px 0 var(--ink);white-space:nowrap;z-index:3}
+.bubble::after{content:"";position:absolute;left:50%;bottom:-13px;width:14px;height:14px;background:var(--white);border:solid var(--ink);border-width:0 3px 3px 0;transform:translateX(-50%) rotate(45deg)}
+.pupil{transition:transform .08s steps(2)}
+
+/* ---------- ticker ---------- */
+.ticker{background:var(--ink);color:var(--yellow);border-block:var(--bw) solid var(--ink);overflow:hidden;white-space:nowrap;padding:14px 0}
+.ticker div{display:inline-block;font-family:var(--pixel);font-size:13px;animation:marq 30s linear infinite;padding-left:100%}
+.ticker:hover div{animation-play-state:paused}
+@keyframes marq{to{transform:translateX(-100%)}}
+
+/* ---------- stats ---------- */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:26px}
+.stat .n{font-family:var(--display);font-weight:900;font-size:clamp(2.6rem,5vw,4rem);line-height:1}
+.stat .n small{font-size:.45em}
+.stat p{margin:8px 0 0;font-weight:500}
+.stat .ic{position:absolute;right:14px;top:14px}
+
+/* ---------- play ---------- */
+#play .head{display:flex;flex-wrap:wrap;gap:20px;align-items:end;justify-content:space-between;margin-bottom:34px}
+#play .head p{max-width:46ch;margin:12px 0 0}
+.panel{padding:0;overflow:hidden}
+.panel .bar{display:flex;align-items:center;gap:10px;background:var(--ink);color:var(--white);padding:10px 16px;font-family:var(--pixel);font-size:10px}
+.panel .bar b{width:12px;height:12px;display:block;border:2px solid #fff}
+.panel .bar b:nth-child(1){background:var(--red)} .panel .bar b:nth-child(2){background:var(--yellow)} .panel .bar b:nth-child(3){background:var(--mint)}
+.panel .bar span{margin-left:8px}
+.stage{padding:30px}
+.drop{border:5px dashed var(--ink);border-radius:18px;background:var(--paper);padding:38px 24px;text-align:center;transition:background .1s steps(2),transform .1s steps(2)}
+.drop.over{background:var(--yellow);animation:shake .3s steps(3) infinite;border-style:solid}
+@keyframes shake{25%{transform:translate(-4px,2px) rotate(-.5deg)}75%{transform:translate(4px,-2px) rotate(.5deg)}}
+.drop .m{display:flex;justify-content:center;margin-bottom:12px;animation:bob2 1.4s steps(3) infinite}
+@keyframes bob2{50%{transform:translateY(-8px)}}
+.drop h3{font-size:clamp(1.8rem,4vw,2.6rem);margin-bottom:8px}
+.drop p{margin:0 auto 22px;max-width:46ch}
+.drop .row{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.offline-note{display:none;margin-top:18px;font-family:var(--pixel);font-size:10px;line-height:1.8;background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:10px;padding:12px 14px}
+.offline-note code{background:var(--ink);padding:2px 6px}
+.ready{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:stretch}
+.ready .box{background:var(--paper);border:3px solid var(--ink);border-radius:14px;padding:20px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0 0}
+.chip{font-family:var(--pixel);font-size:10px;padding:9px 11px;border:3px solid var(--ink);border-radius:8px;background:var(--white);box-shadow:3px 3px 0 var(--ink)}
+.chip.g{background:var(--mint)} .chip.y{background:var(--yellow)} .chip.p{background:var(--pink)}
+label.f{display:block;font-family:var(--pixel);font-size:10px;margin:0 0 10px}
+input.t{width:100%;font:700 18px var(--body);padding:13px 14px;border:3px solid var(--ink);border-radius:10px;background:#fff;box-shadow:inset 4px 4px 0 rgba(17,17,17,.12)}
+input.t:focus{outline:4px solid var(--violet);outline-offset:2px}
+.hint{font-size:14px;margin:10px 0 0;opacity:.8}
+.err{background:var(--red);color:#fff;border:3px solid var(--ink);border-radius:10px;padding:12px 14px;font-weight:700;margin-top:14px;display:none}
+.linkbtn{background:none;border:0;font:700 15px var(--body);text-decoration:underline;text-underline-offset:4px;cursor:pointer;padding:0}
+.linkbtn:hover{background:var(--yellow)}
+
+.run{text-align:center;padding:26px 0}
+.pbar{height:56px;border:var(--bw) solid var(--ink);border-radius:12px;background:#fff;padding:6px;display:flex;gap:4px;position:relative;box-shadow:5px 5px 0 var(--ink)}
+.pbar i{flex:1;background:rgba(17,17,17,.1);display:block}
+.pbar i.on{background:var(--pink)} .pbar i.on:nth-child(3n){background:var(--yellow)} .pbar i.on:nth-child(3n+1){background:var(--mint)}
+.pbar .runner{position:absolute;top:-34px;transition:left .25s steps(5)}
+.run .lbl{font-family:var(--pixel);font-size:12px;margin:34px 0 10px}
+.run .cur{font-family:var(--mono);font-size:24px;min-height:1.3em;opacity:.8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+.sumrow{display:grid;grid-template-columns:repeat(5,1fr);gap:18px;margin-bottom:26px}
+.sum{padding:16px 16px 14px;box-shadow:4px 4px 0 var(--ink)}
+.sum .k{font-family:var(--pixel);font-size:9px;line-height:1.5}
+.sum .v{font-family:var(--display);font-weight:900;font-size:clamp(1.3rem,2.3vw,1.9rem);margin-top:8px;word-break:break-word}
+.win{display:flex;align-items:center;gap:16px;margin-bottom:24px;flex-wrap:wrap}
+.win h3{font-size:clamp(1.8rem,4vw,2.6rem)}
+.toolbar{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:16px}
+.fchip{font:700 14px var(--body);padding:9px 14px;border:3px solid var(--ink);border-radius:999px;background:#fff;cursor:pointer;transition:transform .08s steps(2)}
+.fchip:hover{transform:translateY(-2px)} .fchip.on{background:var(--ink);color:#fff}
+.toolbar .sp{flex:1}
+.search{max-width:260px}
+.tablewrap{border:var(--bw) solid var(--ink);border-radius:14px;max-height:600px;overflow:auto;background:#fff;box-shadow:5px 5px 0 var(--ink)}
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:15px}
+thead th{position:sticky;top:0;background:var(--ink);color:#fff;font-family:var(--pixel);font-size:9px;text-align:left;padding:14px 12px;z-index:2;white-space:nowrap}
+td{padding:10px 12px;border-bottom:2px solid rgba(17,17,17,.14);vertical-align:middle}
+tbody tr:nth-child(4n+1) td,tbody tr:nth-child(4n+2) td{background:#fffdf5}
+tbody tr.flag td{background:#fff0a0}
+tbody tr.edited td{background:#d9fbe9}
+tbody tr:hover td{background:var(--sky)!important}
+td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500}
+td.ed{cursor:text} td.ed:hover{outline:3px dashed var(--ink);outline-offset:-3px}
+td.ed input{width:100%;min-width:90px;font:inherit;padding:6px 8px;border:3px solid var(--ink);border-radius:8px;background:#fff}
+td.flash{animation:flash .6s steps(3)}
+@keyframes flash{0%,100%{background:var(--mint)}}
+.st{font-family:var(--pixel);font-size:8px;padding:6px 7px;border:2px solid var(--ink);border-radius:6px;display:inline-block;white-space:nowrap}
+.st.OK{background:var(--mint)} .st.REVIEW{background:var(--red);color:#fff} .st.MANUAL{background:var(--violet)} .st.EDITED{background:var(--yellow)}
+tr.detail td{background:var(--paper)!important;font-size:14px;padding:14px 18px;border-bottom:3px solid var(--ink)}
+tr.detail .kv{display:flex;flex-wrap:wrap;gap:8px 22px}
+tr.detail b{font-family:var(--pixel);font-size:8px;display:block;margin-bottom:3px}
+.xbtn{border:2px solid var(--ink);background:#fff;border-radius:6px;font:700 13px var(--body);width:28px;height:28px;cursor:pointer}
+.xbtn:hover{background:var(--yellow)}
+.empty{padding:40px;text-align:center;font-family:var(--pixel);font-size:11px}
+.errcard{text-align:center;padding:30px}
+.errcard h3{font-size:2.2rem;margin-bottom:10px}
+
+/* ---------- how ---------- */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:28px;margin-top:40px}
+.step .num{font-family:var(--pixel);font-size:12px;background:var(--ink);color:#fff;display:inline-block;padding:8px 10px;border-radius:8px;margin-bottom:16px}
+.step .ic{margin:6px 0 18px;height:60px;display:flex;align-items:flex-end}
+.step p{margin:10px 0 0}
+details{border:var(--bw) solid var(--ink);border-radius:12px;background:#fff;box-shadow:4px 4px 0 var(--ink);margin-bottom:18px}
+summary{cursor:pointer;font-family:var(--display);font-weight:900;font-size:1.3rem;padding:16px 20px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-family:var(--pixel);font-size:16px;transition:transform .15s steps(3)}
+details[open] summary::after{content:"-"}
+details[open] summary{background:var(--yellow);border-bottom:3px solid var(--ink)}
+details p{margin:0;padding:16px 20px}
+footer{background:var(--ink);color:#fff;padding:46px 0;border-top:var(--bw) solid var(--ink)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:20px;justify-content:space-between;align-items:center}
+footer .pixel{font-size:10px;line-height:1.9}
+footer .hrt{display:inline-block;animation:beat 1s steps(2) infinite;vertical-align:middle} @keyframes beat{50%{transform:scale(1.25)}}
+
+.toast{position:fixed;right:18px;bottom:18px;z-index:99;background:var(--ink);color:#fff;font-family:var(--pixel);font-size:10px;line-height:1.7;padding:14px 16px;border:3px solid #fff;
+  border-radius:10px;box-shadow:5px 5px 0 var(--pink);transform:translateY(140%);transition:transform .25s steps(5);max-width:360px}
+.toast.show{transform:none}
+.spark{position:fixed;width:8px;height:8px;pointer-events:none;z-index:200}
+
+@media (max-width:980px){
+  .hero .grid,.ready{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr} .sumrow{grid-template-columns:repeat(2,1fr)}
+  .navlinks{display:none} nav.top .led{margin-left:auto}
+}
+@media (max-width:560px){ .stats{grid-template-columns:1fr} section{padding:60px 0} .stage{padding:18px} .scene{height:380px} }
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} .reveal{opacity:1;transform:none} html{scroll-behavior:auto} }
+</style>
+</head>
+<body>
+<noscript><div style="padding:20px;background:#ff4d4d;color:#fff;font-weight:700">This page needs JavaScript.</div></noscript>
+
+<nav class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="DCR Extractor home"><span class="logo" data-sprite="logo"></span>DCR<em>Extract</em></a>
+    <div class="navlinks">
+      <a href="#play">Play</a><a href="#how">How it works</a>
+    </div>
+    <span class="led" id="led" title="Backend status"><i></i><span id="ledtxt">CHECKING</span></span>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap grid">
+    <div>
+      <span class="sticker">NEW WEEK, NEW FOLDER</span>
+      <h1 style="margin-top:22px"><span class="l">180 PDFs go in.</span><span class="l"><mark>One Excel</mark></span><span class="l">comes <em>out.</em></span></h1>
+      <p class="lead">Drop your weekly Distributor Collection Reports folder. The engine reads 12 different cinema software layouts, checks every number twice, and hands back one clean sheet.</p>
+      <div class="cta">
+        <a class="btn big pink" href="#play" id="ctaPlay">Insert folder <span data-sprite="arrow" aria-hidden="true"></span></a>
+        <a class="btn big white" href="#how">How it works</a>
+      </div>
+      <div class="tags"><span class="tag">PDF ONLY</span><span class="tag">RUNS ON YOUR PC</span><span class="tag">NO GUESSING</span></div>
+    </div>
+    <div class="card scene c-sky" id="scene" title="Poke the mascot" aria-label="Animated scene: PDFs fly into a mascot and an Excel sheet pops out">
+      <span class="cloud" style="top:26px" data-sprite="cloud"></span><span class="cloud c2" data-sprite="cloud"></span>
+      <span class="star" style="left:30px;top:150px" data-sprite="star"></span>
+      <span class="star" style="right:36px;top:60px;animation-delay:-.8s" data-sprite="star"></span>
+      <span class="coin" data-sprite="coin"></span>
+      <div class="bubble" id="bubble">FEED ME FOLDERS!</div>
+      <span class="flyer" data-sprite="pdfmini"></span><span class="flyer f2" data-sprite="pdfmini"></span><span class="flyer f3" data-sprite="pdfmini"></span>
+      <div class="mascot" id="heroMascot"><span data-sprite="mascot"></span><div class="band">PDF</div></div>
+      <span class="sheet" data-sprite="sheet"></span>
+      <div class="ground"></div>
+    </div>
+  </div>
+</header>
+
+<div class="ticker" aria-hidden="true"><div>★ A PRODUCT OF AI ACCOUNTANT ★ YOUR 24/7 AI EMPLOYEE ★ AIACCOUNTANT.COM ★ A PRODUCT OF AI ACCOUNTANT ★ YOUR 24/7 AI EMPLOYEE ★ AIACCOUNTANT.COM ★ A PRODUCT OF AI ACCOUNTANT ★ YOUR 24/7 AI EMPLOYEE ★ AIACCOUNTANT.COM ★ A PRODUCT OF AI ACCOUNTANT ★ YOUR 24/7 AI EMPLOYEE ★ AIACCOUNTANT.COM </div></div>
+
+<section id="play">
+  <div class="wrap">
+    <div class="head">
+      <div>
+        <span class="eyebrow">PLAYER 1</span>
+        <h2>Insert <mark class="hl-mint">folder</mark>, <em>press start.</em></h2>
+        <p>Drag the DCR folder onto the box, or pick it. Images are skipped. When it is done you can fix any yellow row right in the table, then grab the Excel.</p>
+      </div>
+      <span class="sticker" style="transform:rotate(3deg)">v1.0 · LOCAL ENGINE</span>
+    </div>
+
+    <div class="card panel" id="panel">
+      <div class="bar"><b></b><b></b><b></b><span id="barTitle">STAGE 1: INSERT FOLDER</span></div>
+      <div class="stage">
+
+        <!-- 1 idle -->
+        <div id="vIdle">
+          <div class="drop" id="drop">
+            <div class="m" data-sprite="mascotSmall"></div>
+            <h3 id="dropTitle">Drop the DCR folder here</h3>
+            <p>Or pick the folder yourself. You can also drop loose PDFs.</p>
+            <div class="row">
+              <button class="btn pink" id="pickFolder" type="button">Choose folder</button>
+              <button class="btn white" id="pickFiles" type="button">Choose PDFs</button>
+            </div>
+            <input type="file" id="inFolder" webkitdirectory directory multiple hidden>
+            <input type="file" id="inFiles" accept=".pdf,application/pdf" multiple hidden>
+          </div>
+          <div class="offline-note" id="offNote">ENGINE OFFLINE. START IT WITH <code>python app.py</code> AND OPEN <code>http://127.0.0.1:5000</code></div>
+        </div>
+
+        <!-- 2 ready -->
+        <div id="vReady" hidden>
+          <div class="ready">
+            <div class="box">
+              <label class="f">LOADED CARTRIDGE</label>
+              <h3 id="rFolder" style="word-break:break-word">folder</h3>
+              <div class="chips" id="rChips"></div>
+              <p style="margin:16px 0 0"><button class="linkbtn" id="rClear" type="button">Pick a different folder</button></p>
+            </div>
+            <div class="box">
+              <label class="f" for="period">WEEK PERIOD</label>
+              <input class="t" id="period" placeholder="06-Nov-26 to 12-Nov-26" autocomplete="off" spellcheck="false">
+              <p class="hint" id="periodHint">Read from the folder name. Change it if it is wrong.</p>
+              <div class="err" id="rErr"></div>
+              <p style="margin:20px 0 0"><button class="btn big mint" id="start" type="button">Start extraction</button></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 running -->
+        <div id="vRun" class="run" hidden>
+          <div class="pbar" id="pbar" aria-hidden="true"><span class="runner" id="runner" data-sprite="runner"></span></div>
+          <div class="lbl" id="runLbl">LOADING...</div>
+          <div class="cur" id="runCur"></div>
+        </div>
+
+        <!-- 4 results -->
+        <div id="vDone" hidden>
+          <div class="win">
+            <span data-sprite="trophy"></span>
+            <div><h3>Level clear! <em id="winSub"></em></h3><div class="hint" id="winPeriod"></div></div>
+            <span style="flex:1"></span>
+            <a class="btn big mint" id="dl" href="#" download>Download Excel <span data-sprite="download" aria-hidden="true"></span></a>
+            <button class="btn white" id="again" type="button">Play again</button>
+          </div>
+          <div class="sumrow" id="sumrow"></div>
+          <div class="toolbar">
+            <button class="fchip on" data-f="all">All</button>
+            <button class="fchip" data-f="review">Needs a look</button>
+            <button class="fchip" data-f="manual">Manual (scans)</button>
+            <span class="sp"></span>
+            <input class="t search" id="q" type="search" placeholder="Search cinema or movie" aria-label="Search rows">
+          </div>
+          <div class="tablewrap">
+            <table>
+              <thead><tr><th>STATUS</th><th>CINEMA</th><th>MOVIE</th><th>WEEK</th><th style="text-align:right">NET</th><th style="text-align:right">DEDUCTION</th><th style="text-align:right">TOTAL</th><th></th></tr></thead>
+              <tbody id="tbody"></tbody>
+            </table>
+          </div>
+          <p class="hint">Click a cinema, movie, week, net or deduction cell to edit it. Total updates by itself. The Excel download includes your edits.</p>
+        </div>
+
+        <!-- error -->
+        <div id="vErr" class="errcard" hidden>
+          <span data-sprite="alert"></span>
+          <h3>Game over. <em>Sort of.</em></h3>
+          <p id="errMsg"></p>
+          <button class="btn pink" id="errBack" type="button">Back to start</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" style="background:var(--yellow);border-block:var(--bw) solid var(--ink)">
+  <div class="wrap">
+    <span class="eyebrow">TUTORIAL</span>
+    <h2>Three buttons. <em>That is the game.</em></h2>
+    <div class="steps">
+      <div class="card hov step c-white reveal"><span class="num">1</span><div class="ic" data-sprite="folder"></div><h3>Drop the folder</h3><p>The week is read from the folder name, like <b>06.11.26 TO 12.11.26</b>. Photos in the folder are ignored.</p></div>
+      <div class="card hov step c-pink reveal"><span class="num">2</span><div class="ic" data-sprite="star"></div><h3>Engine reads</h3><p>It spots the software that made each PDF, pulls Net and Deduction, and runs four checks on every row.</p></div>
+      <div class="card hov step c-mint reveal"><span class="num">3</span><div class="ic" data-sprite="download"></div><h3>Grab the sheet</h3><p>One row per cinema and movie, in file order. Anything doubtful is yellow, with the reason one click away.</p></div>
+    </div>
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status"></div>
+<script>
+(() => {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const PAL = {k:'#111',w:'#fff',y:'#ffd93d',o:'#ff8a3d',p:'#ff5ca8',g:'#2fbf71',m:'#4de0a8',r:'#ff4d4d',b:'#5ab8ff',c:'#fff4d6',d:'#bdb7a4'};
+
+/* ================= pixel sprites ================= */
+const svg = (w, h, s, inner) => `<svg class="px" viewBox="0 0 ${w} ${h}" width="${w*s}" height="${h*s}" aria-hidden="true">${inner}</svg>`;
+const rc = list => list.map(([x,y,w,h,c]) => `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${PAL[c]}"/>`).join('');
+function grid(rows, s) {
+  let out = ''; const w = rows[0].length;
+  rows.forEach((row, y) => { let x = 0; while (x < w) { const ch = row[x]; if (ch === '.') { x++; continue; } let x2 = x; while (x2 < w && row[x2] === ch) x2++; out += `<rect x="${x}" y="${y}" width="${x2-x}" height="1" fill="${PAL[ch]}"/>`; x = x2; } });
+  return svg(w, rows.length, s, out);
+}
+const pdfmini = s => svg(14, 18, s, rc([[0,0,14,18,'k'],[1,1,12,16,'w'],[8,0,6,6,'k'],[9,1,4,4,'y'],[2,3,2,2,'k'],[5,3,2,2,'k'],[1,8,12,4,'r'],[3,13,8,1,'d'],[3,15,6,1,'d']]));
+const mascot = (s, band = false) => svg(32, 38, s, rc([
+  [9,30,4,6,'k'],[19,30,4,6,'k'],[7,35,7,3,'k'],[18,35,7,3,'k'],
+  [4,2,24,29,'k'],[6,4,20,25,'w'],[19,2,9,9,'k'],[21,4,5,5,'y'],
+  [7,12,7,7,'k'],[8,13,5,5,'w'],[18,12,7,7,'k'],[19,13,5,5,'w'],
+  [7,21,3,2,'p'],[22,21,3,2,'p'],[11,21,1,1,'k'],[12,22,8,1,'k'],[20,21,1,1,'k'],
+  [6,24,20,5,'r'],[8,25,3,1,'w'],[8,27,3,1,'w'],[21,25,3,1,'w'],[21,27,3,1,'w']
+]) + `<g class="pupils"><rect x="10" y="15" width="2" height="2" fill="#111"/><rect x="21" y="15" width="2" height="2" fill="#111"/></g>`);
+const sheet = s => svg(24, 30, s, rc([[0,0,24,30,'k'],[1,1,22,28,'w'],[1,1,22,7,'g'],[4,3,2,2,'w'],[6,5,2,2,'w'],[4,5,2,2,'w'],[6,3,2,2,'w'],
+  [1,12,22,1,'d'],[1,16,22,1,'d'],[1,20,22,1,'d'],[1,24,22,1,'d'],[8,8,1,21,'d'],[15,8,1,21,'d'],[10,13,4,2,'m'],[17,17,4,2,'m'],[3,21,4,2,'m']]));
+const G = {
+  cloud: ['....kkkk........','..kkwwwwkkkk....','.kwwwwwwwwwwkk..','kwwwwwwwwwwwwwk.','kwwwwwwwwwwwwwwk','.kkkkkkkkkkkkkk.'],
+  star: ['.....k.....','....kyk....','....kyk....','kkkkkykkkkk','kyyyyyyyyyk','.kyyyyyyyk.','..kyyyyyk..','..kyyyyyk..','.kyyykyyyk.','.kyykkkyyk.','.kkk...kkk.'],
+  heart: ['.kkk.kkk.','kpppkpppk','kpwpppppk','kpppppppk','.kpppppk.','..kpppk..','...kpk...','....k....'],
+  coin: ['..kkkk..','.kyyyyk.','kyywwyok','kyywyyok','kyyyyyok','kyyyyook','.kyyook.','..kkkk..'],
+  folder: ['kkkkkk......','kyyyyykkkkkk','kyyyyyyyyyyk','kywwwwyyyyyk','kyyyyyyyyyyk','kyyyyyyyyyyk','kooooooooook','kkkkkkkkkkkk'],
+  download: ['....kkk....','....kmk....','....kmk....','....kmk....','kkkkkmkkkkk','kmmmmmmmmmk','.kmmmmmmmk.','..kmmmmmk..','...kmmmk...','....kmk....','.....k.....'],
+  alert: ['kkkkkkkkkk','krrrwwrrrk','krrrwwrrrk','krrrwwrrrk','krrrwwrrrk','krrrrrrrrk','krrrwwrrrk','krrrwwrrrk','krrrrrrrrk','kkkkkkkkkk'],
+  arrow: ['......k....','......kk...','kkkkkkkkk..','kkkkkkkkkk.','kkkkkkkkk..','......kk...','......k....'],
+  trophy: ['kkkkkkkkkkkk','kyyyyyyyyyyk','kywwyyyyyyyk','kywyyyyyyyyk','.kyyyyyyyyk.','..kkyyyykk..','....kyyk....','....kyyk....','...kkkkkk...','..kooooook..','..kkkkkkkk..']
+};
+const SPR = {
+  logo: () => pdfmini(2), pdfmini: () => pdfmini(4), runner: () => pdfmini(2), mascot: () => mascot(7), mascotSmall: () => mascot(4), sheet: () => sheet(5),
+  cloud: () => grid(G.cloud, 8), star: () => grid(G.star, 4), heart: () => grid(G.heart, 4), coin: () => grid(G.coin, 6), folder: () => grid(G.folder, 6),
+  download: () => grid(G.download, 5), alert: () => grid(G.alert, 6), arrow: () => grid(G.arrow, 3), trophy: () => grid(G.trophy, 5),
+  checkbox: () => svg(10, 10, 5, rc([[0,0,10,10,'k'],[1,1,8,8,'w']]) + `<g class="tick">${rc([[6,2,1,1,'g'],[5,3,1,2,'g'],[2,4,1,1,'g'],[3,5,1,1,'g'],[4,6,1,1,'g'],[5,5,1,1,'g'],[6,3,1,1,'g'],[2,5,1,0,'g']])}</g>`)
+};
+$$('[data-sprite]').forEach(el => { const f = SPR[el.dataset.sprite]; if (f) el.innerHTML = f(); });
+/* fix band label placement for the hero mascot */
+const band = $('.scene .band'); if (band) Object.assign(band.style, {left:'19%', width:'62%', top:'63%', height:'13%', display:'flex', alignItems:'center', justifyContent:'center'});
+
+/* ================= helpers ================= */
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const inr = (n, d = 2) => n == null ? 'n/a' : Number(n).toLocaleString('en-IN', {minimumFractionDigits: d, maximumFractionDigits: d});
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 3200); }
+function burst(x, y, n = 10, colors = ['#ff5ca8','#ffd93d','#4de0a8','#5ab8ff','#a58bff','#ff8a3d']) {
+  if (RM) return;
+  for (let i = 0; i < n; i++) {
+    const d = document.createElement('div'); d.className = 'spark';
+    d.style.cssText = `left:${x}px;top:${y}px;background:${colors[i % colors.length]};border:2px solid #111`;
+    document.body.appendChild(d);
+    const a = Math.random() * Math.PI * 2, r = 40 + Math.random() * 90;
+    d.animate([{transform:'translate(0,0) scale(1)',opacity:1},{transform:`translate(${Math.cos(a)*r}px,${Math.sin(a)*r + 40}px) scale(.3)`,opacity:0}], {duration: 650 + Math.random() * 350, easing: 'steps(8)'}).onfinish = () => d.remove();
+  }
+}
+addEventListener('pointerdown', e => { if (e.target.closest('input,textarea')) return; burst(e.clientX, e.clientY, 7); });
+
+/* eyes follow the cursor */
+addEventListener('pointermove', e => {
+  $$('.pupils').forEach(p => {
+    const r = p.ownerSVGElement.getBoundingClientRect(); if (!r.width) return;
+    const cx = r.left + r.width / 2, cy = r.top + r.height * .45;
+    const dx = Math.max(-1, Math.min(1, Math.round((e.clientX - cx) / 220))), dy = Math.max(-1, Math.min(1, Math.round((e.clientY - cy) / 220)));
+    p.setAttribute('transform', `translate(${dx} ${dy})`);
+  });
+});
+
+/* hero mascot quips */
+const QUIPS = ['YUM, BIGTREE!', 'WIDE ANGLE? 7 DAYS, EASY', 'NET MINUS DEDUCTION!', 'SCANS TASTE WEIRD', 'ANOTHER 180?', 'CHECKS: 4 OF 4', 'FEED ME FOLDERS!'];
+let qi = 0;
+$('#scene').addEventListener('click', () => {
+  $('#bubble').textContent = QUIPS[qi++ % QUIPS.length];
+  const m = $('#heroMascot'); if (!RM) m.animate([{filter:'none'},{transform:'translateX(-50%) rotate(-8deg) scale(1.08)'},{transform:'translateX(-50%) rotate(8deg)'},{transform:'translateX(-50%)'}], {duration: 380, easing: 'steps(4)'});
+});
+
+/* reveal, count-up, checklist */
+const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), {threshold: .15});
+$$('.reveal').forEach((el, i) => { el.style.transitionDelay = (i % 4) * 90 + 'ms'; io.observe(el); });
+const countIO = new IntersectionObserver(es => es.forEach(e => {
+  if (!e.isIntersecting) return; countIO.unobserve(e.target);
+  const el = e.target, to = +el.dataset.count, suf = el.dataset.suffix || '', steps = RM ? 1 : 14; let i = 0;
+  const t = setInterval(() => { i++; el.innerHTML = Math.round(to * i / steps) + suf; if (i >= steps) clearInterval(t); }, 60);
+}), {threshold: .6});
+$$('[data-count]').forEach(el => countIO.observe(el));
+
+/* konami */
+const KON = ['ArrowUp','ArrowUp','ArrowDown','ArrowDown','ArrowLeft','ArrowRight','ArrowLeft','ArrowRight','b','a']; let kp = 0;
+addEventListener('keydown', e => {
+  kp = (e.key === KON[kp] || e.key.toLowerCase() === KON[kp]) ? kp + 1 : 0;
+  if (kp === KON.length) { kp = 0; toast('30 EXTRA LIVES! (NOT REALLY)'); for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * Math.random(), innerHeight * .3, 14), i * 150); }
+});
+
+/* ================= backend link ================= */
+const S = {online: false, pdfs: [], other: [], folder: '', job: null, rows: [], sum: null, filter: 'all', q: '', open: new Set(), flash: null};
+const VIEWS = {idle:'vIdle', ready:'vReady', run:'vRun', done:'vDone', err:'vErr'};
+const TITLES = {idle:'STAGE 1: INSERT FOLDER', ready:'STAGE 2: READY', run:'STAGE 3: EXTRACTING...', done:'STAGE 4: LEVEL CLEAR', err:'GAME OVER'};
+function show(v) { Object.entries(VIEWS).forEach(([k, id]) => { $('#' + id).hidden = k !== v; }); $('#barTitle').textContent = TITLES[v]; }
+
+async function ping() {
+  let ok = false;
+  if (location.protocol !== 'file:') { try { ok = (await fetch('/api/health', {cache: 'no-store'})).ok; } catch (e) {} }
+  S.online = ok;
+  const led = $('#led'); led.classList.toggle('on', ok); led.classList.toggle('off', !ok); $('#ledtxt').textContent = ok ? 'ENGINE ONLINE' : 'ENGINE OFFLINE';
+  $('#offNote').style.display = ok ? 'none' : 'block';
+}
+ping(); setInterval(ping, 5000);
+
+/* ---- picking files ---- */
+const IMG = /\.(jpe?g|png|gif|webp|heic|bmp|tiff?)$/i;
+function guessPeriod(name) {
+  const m = /(\d{2})\.(\d{2})\.(\d{2})\s*TO\s*(\d{2})\.(\d{2})\.(\d{2})/i.exec(name || ''); if (!m) return '';
+  const M = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'], f = (d, mo, y) => `${d}-${M[+mo - 1] || '???'}-${y}`;
+  return `${f(m[1], m[2], m[3])} to ${f(m[4], m[5], m[6])}`;
+}
+function setFiles(files, folder) {
+  const pdfs = files.filter(f => /\.pdf$/i.test(f.name)), other = files.filter(f => !/\.pdf$/i.test(f.name) && !/^(thumbs\.db|desktop\.ini|\.ds_store)$/i.test(f.name));
+  if (!pdfs.length) { toast('NO PDFS FOUND IN THAT DROP'); return; }
+  Object.assign(S, {pdfs, other, folder: folder || ''});
+  const mb = pdfs.reduce((a, f) => a + f.size, 0) / 1048576, imgs = other.filter(f => IMG.test(f.name)).length, rest = other.length - imgs;
+  $('#rFolder').textContent = folder || 'Loose PDFs';
+  $('#rChips').innerHTML = `<span class="chip g">${pdfs.length} PDFs</span><span class="chip">${mb.toFixed(1)} MB</span>` +
+    (imgs ? `<span class="chip y">${imgs} images ignored</span>` : '') + (rest ? `<span class="chip y">${rest} other files ignored</span>` : '');
+  const p = guessPeriod(folder); $('#period').value = p;
+  $('#periodHint').textContent = p ? 'Read from the folder name. Change it if it is wrong.' : 'The folder name has no dates. Type the week, like 06-Nov-26 to 12-Nov-26.';
+  $('#rErr').style.display = 'none'; show('ready'); burst(innerWidth / 2, innerHeight / 2, 16);
+}
+$('#pickFolder').onclick = () => $('#inFolder').click();
+$('#pickFiles').onclick = () => $('#inFiles').click();
+$('#inFolder').onchange = e => { const fs = [...e.target.files]; if (fs.length) setFiles(fs, (fs[0].webkitRelativePath || '').split('/')[0]); e.target.value = ''; };
+$('#inFiles').onchange = e => { const fs = [...e.target.files]; if (fs.length) setFiles(fs, ''); e.target.value = ''; };
+$('#rClear').onclick = () => show('idle');
+
+const drop = $('#drop');
+['dragover', 'drop'].forEach(t => addEventListener(t, e => e.preventDefault()));
+['dragenter', 'dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); $('#dropTitle').textContent = 'Let go! Nom nom nom'; }));
+drop.addEventListener('dragleave', e => { if (!drop.contains(e.relatedTarget)) { drop.classList.remove('over'); $('#dropTitle').textContent = 'Drop the DCR folder here'; } });
+drop.addEventListener('drop', async e => {
+  e.preventDefault(); drop.classList.remove('over'); $('#dropTitle').textContent = 'Drop the DCR folder here';
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) { const fs = [...e.dataTransfer.files]; if (fs.length) setFiles(fs, ''); return; }
+  const out = []; let folder = '';
+  const readAll = r => new Promise((ok, no) => { const acc = []; (function go() { r.readEntries(b => b.length ? (acc.push(...b), go()) : ok(acc), no); })(); });
+  const walk = async en => {
+    if (en.isFile) out.push(await new Promise((ok, no) => en.file(ok, no)));
+    else if (en.isDirectory) for (const c of await readAll(en.createReader())) await walk(c);
+  };
+  const dirs = entries.filter(x => x.isDirectory); if (dirs.length === 1 && entries.length === 1) folder = dirs[0].name;
+  try { for (const en of entries) await walk(en); } catch (err) { toast('COULD NOT READ THAT DROP'); return; }
+  setFiles(out, folder);
+});
+
+/* ---- running ---- */
+const CELLS = 26; $('#pbar').insertAdjacentHTML('afterbegin', '<i></i>'.repeat(CELLS));
+function setProg(f) {
+  f = Math.max(0, Math.min(1, f)); const on = Math.floor(f * CELLS);
+  $$('#pbar i').forEach((c, i) => c.classList.toggle('on', i < on));
+  const w = $('#pbar').clientWidth - 40; $('#runner').style.left = (6 + f * w) + 'px';
+}
+function fail(msg) { $('#errMsg').textContent = msg; show('err'); }
+$('#errBack').onclick = () => show('idle');
+$('#again').onclick = () => { S.job = null; show('idle'); };
+
+$('#start').onclick = () => {
+  const err = $('#rErr'); err.style.display = 'none';
+  if (!S.online) { err.textContent = 'The engine is offline. Run python app.py first.'; err.style.display = 'block'; return; }
+  const per = $('#period').value.trim();
+  if (!/^\d{2}-[A-Za-z]{3}-\d{2}\s+to\s+\d{2}-[A-Za-z]{3}-\d{2}$/i.test(per)) { err.textContent = 'Type the week like 06-Nov-26 to 12-Nov-26.'; err.style.display = 'block'; $('#period').focus(); return; }
+  const fd = new FormData(); fd.append('folder_name', S.folder); fd.append('period', per);
+  S.other.forEach(f => fd.append('ignored', f.name)); S.pdfs.forEach(f => fd.append('files', f, f.name));
+  show('run'); setProg(0); $('#runLbl').textContent = 'LOADING CARTRIDGE 0%'; $('#runCur').textContent = '';
+  const x = new XMLHttpRequest(); x.open('POST', '/api/jobs');
+  x.upload.onprogress = e => { if (e.lengthComputable) { setProg(e.loaded / e.total); $('#runLbl').textContent = `LOADING CARTRIDGE ${Math.round(e.loaded / e.total * 100)}%`; } };
+  x.onerror = () => fail('Could not reach the engine. Is python app.py still running?');
+  x.onload = () => {
+    let d = {}; try { d = JSON.parse(x.responseText); } catch (e) {}
+    if (x.status >= 400) { show('ready'); err.textContent = d.error || 'The engine refused that upload.'; err.style.display = 'block'; return; }
+    setProg(0); poll(d.id);
+  };
+  x.send(fd);
+};
+async function poll(id) {
+  try {
+    const d = await (await fetch('/api/jobs/' + id, {cache: 'no-store'})).json();
+    if (d.status === 'error' || d.error && !d.status) return fail(d.error || 'The engine hit an error.');
+    if (d.status === 'done') { setProg(1); $('#runLbl').textContent = 'LEVEL CLEAR!'; return finish(d); }
+    setProg(d.total ? d.done / d.total : 0); $('#runLbl').textContent = `READING ${d.done} / ${d.total}`; $('#runCur').textContent = d.current || '';
+  } catch (e) { return fail('Lost the connection to the engine.'); }
+  setTimeout(() => poll(id), 300);
+}
+
+/* ---- results ---- */
+function finish(d) {
+  S.job = d; S.rows = d.rows; S.sum = d.summary; S.open.clear(); S.filter = 'all'; S.q = ''; $('#q').value = '';
+  $$('.fchip').forEach(c => c.classList.toggle('on', c.dataset.f === 'all'));
+  setTimeout(() => {
+    show('done'); $('#dl').href = '/api/jobs/' + d.id + '/download'; $('#winPeriod').textContent = 'Week ' + d.period + ' · ' + d.summary.files + ' PDFs read';
+    renderSummary(true); renderTable();
+    for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * (.2 + .15 * i), innerHeight * .35, 14), i * 120);
+    $('#panel').scrollIntoView({behavior: RM ? 'auto' : 'smooth', block: 'start'});
+  }, 500);
+}
+function renderSummary(animate) {
+  const s = S.sum, cards = [
+    ['ROWS', s.rows, 'c-yellow', 0, ''], ['NET', s.net, 'c-mint', 0, '₹'], ['DEDUCTION', s.ded, 'c-pink', 0, '₹'], ['TOTAL', s.total, 'c-sky', 0, '₹'],
+    ['NEEDS A LOOK', s.review, s.review ? 'c-orange' : 'c-white', 0, '']
+  ];
+  $('#sumrow').innerHTML = cards.map(c => `<div class="card sum ${c[2]}"><div class="k">${c[0]}</div><div class="v" data-v="${c[1]}" data-pre="${c[4]}">${c[4]}${inr(c[1], 0)}</div></div>`).join('') +
+    '';
+  $('#winSub').textContent = s.review ? `${s.review} row${s.review > 1 ? 's' : ''} to check` : 'all rows pass';
+  if (animate && !RM) $$('#sumrow .v').forEach(el => { const to = +el.dataset.v, pre = el.dataset.pre; let i = 0; const t = setInterval(() => { i++; el.textContent = pre + inr(to * i / 14, 0); if (i >= 14) { clearInterval(t); el.textContent = pre + inr(to, 0); } }, 50); });
+}
+function visible() {
+  const q = S.q.toLowerCase();
+  return S.rows.filter(r => (S.filter === 'all' || (S.filter === 'review' && r.status === 'REVIEW') || (S.filter === 'manual' && r.status === 'MANUAL')) &&
+    (!q || (r.cinema + ' ' + r.movie + ' ' + r.file).toLowerCase().includes(q)));
+}
+function renderTable() {
+  const rows = visible();
+  if (!rows.length) { $('#tbody').innerHTML = '<tr><td colspan="8" class="empty">NOTHING HERE. TRY ANOTHER FILTER.</td></tr>'; return; }
+  $('#tbody').innerHTML = rows.map(r => {
+    const open = S.open.has(r.id), fl = S.flash && S.flash.id === r.id ? S.flash.field : '';
+    const cell = (f, v, num) => `<td class="ed ${num ? 'num' : ''} ${fl === f ? 'flash' : ''}" data-id="${r.id}" data-f="${f}">${num ? esc(inr(v)) : esc(v ?? '')}</td>`;
+    const det = open ? `<tr class="detail"><td colspan="8"><div class="kv">
+      <div><b>CHECKS PASSED</b>${esc((r.verified||[]).join(' · ') || 'none')}</div><div><b>SOURCE FILE</b>${esc(r.file)}</div><div><b>LAYOUT</b>${esc(r.layout)}</div><div><b>HOW NET WAS READ</b>${esc(r.how)}</div><div><b>NAME FROM</b>${esc(r.nameSource)}</div>
+      ${r.flags.length ? `<div><b>FLAGS</b>${esc(r.flags.join('; '))}</div>` : ''}${r.notes.length ? `<div><b>NOTES</b>${esc(r.notes.join('; '))}</div>` : ''}</div></td></tr>` : '';
+    return `<tr class="${r.status === 'REVIEW' ? 'flag' : r.status === 'EDITED' ? 'edited' : ''}"><td><span class="st ${r.status}" title="${esc(r.flags.join('; '))}">${r.status}</span></td>
+      ${cell('cinema', r.cinema)}${cell('movie', r.movie)}${cell('week', r.week)}${cell('net', r.net, 1)}${cell('ded', r.ded, 1)}
+      <td class="num">${esc(inr(r.total))}</td><td><button class="xbtn" data-open="${r.id}" aria-label="Details">${open ? '-' : '+'}</button></td></tr>${det}`;
+  }).join('');
+  S.flash = null;
+}
+$$('.fchip').forEach(c => c.onclick = () => { S.filter = c.dataset.f; $$('.fchip').forEach(x => x.classList.toggle('on', x === c)); renderTable(); });
+$('#q').oninput = e => { S.q = e.target.value; renderTable(); };
+$('#tbody').addEventListener('click', e => {
+  const ob = e.target.closest('[data-open]'); if (ob) { const id = +ob.dataset.open; S.open.has(id) ? S.open.delete(id) : S.open.add(id); renderTable(); return; }
+  const td = e.target.closest('td.ed'); if (!td || td.querySelector('input')) return;
+  const id = +td.dataset.id, f = td.dataset.f, row = S.rows.find(r => r.id === id), cur = row[f];
+  const inp = document.createElement('input'); inp.value = cur == null ? '' : cur; inp.inputMode = (f === 'week' || f === 'net' || f === 'ded') ? 'decimal' : 'text';
+  td.textContent = ''; td.appendChild(inp); inp.focus(); inp.select();
+  let done = false;
+  const commit = async save => {
+    if (done) return; done = true;
+    const v = inp.value.trim();
+    if (!save || v === String(cur ?? '')) return renderTable();
+    try {
+      const r = await fetch(`/api/jobs/${S.job.id}/rows/${id}`, {method: 'PATCH', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({[f]: v})});
+      const d = await r.json(); if (!r.ok) { toast((d.error || 'EDIT FAILED').toUpperCase()); return renderTable(); }
+      Object.assign(S.rows.find(x => x.id === id), d.row); S.sum = d.summary; S.flash = {id, field: f}; renderSummary(false); renderTable();
+    } catch (err) { toast('ENGINE NOT REACHABLE'); renderTable(); }
+  };
+  inp.addEventListener('keydown', k => { if (k.key === 'Enter') commit(true); if (k.key === 'Escape') commit(false); });
+  inp.addEventListener('blur', () => commit(true));
+});
+$('#dl').addEventListener('click', () => toast('EXCEL SAVED TO DOWNLOADS'));
+})();
+</script>
+</body>
+</html>
