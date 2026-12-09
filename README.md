@@ -31,15 +31,14 @@ Same pattern as the Payment Automation app: published on 127.0.0.1:3031, Traefik
 Update: `git pull && docker compose up -d --build`. Only `data/*.csv` changed: `git pull && docker compose restart dcr-extractor`.
 
 Notes
-- Login: the app has no login of its own, so Traefik basic auth (user `admin`) is set in the labels. To change the password: `openssl passwd -apr1 'NEWPASS'`, paste the output in the `basicauth.users` label with every `$` doubled to `$$`.
+- No login: anyone with the link can use the app. Add a Traefik `basicauth` middleware label if you want one later.
 - Port 3031 must be free on the VPS (Payment Automation uses 3030).
 - One gunicorn worker on purpose: jobs live in memory. A restart drops unfinished jobs, so download the Excel first.
 - Traefik v3 closes a request that takes longer than 60 s to arrive (`readTimeout`). On a slow link a 180-PDF upload can hit that. Fix in Traefik static config: `entryPoints.websecure.transport.respondingTimeouts.readTimeout: 600s`.
 - `data/manual_entries.csv` holds real collection figures: use a private repo.
 
 ## Output
-- Sheet `Collection Report`: the table. Yellow rows need a manual look (hover the cell for the reason).
-- Sheet `Audit`: per file, layout, how Net and Deduction were read, flags, notes and the checks that passed.
+- One sheet, `Collection Report`: the table. Yellow rows need a manual look (hover the first cell for the reason). Per-row checks are visible in the web app (+ on a row).
 
 ## Checks on every PDF
 1. Net - Deduction = Total

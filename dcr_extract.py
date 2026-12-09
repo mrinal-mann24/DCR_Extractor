@@ -9,7 +9,7 @@ and writes ONE Excel file:
 
 One row per report.  Total = Net - Deduction.  Every number is cross-checked
 (Net - Deduction = Total, sum of the 7 daily nets = weekly Net, Grand-Total row contains Net,
-report date = last day of the period).  Anything uncertain is listed on the "Audit" sheet.
+report date = last day of the period).  Rows that need a look are shaded yellow, with the reason in a cell comment.
 
 Usage
 -----
@@ -551,16 +551,6 @@ def write_excel(rows, period, out, skipped):
             ws.cell(i, 1).comment = Comment('; '.join(r['flags']), 'DCR Extractor')
     for col, w in zip('ABCDEF', [40, 42, 34, 16, 18, 16]): ws.column_dimensions[col].width = w
     ws.freeze_panes = 'A2'; ws.auto_filter.ref = ws.dimensions
-    # Audit
-    wa = wb.create_sheet('Audit')
-    wa.append(['#', 'Source file', 'Status', 'Layout', 'Name source', 'How Net/Deduction were read', 'Checks passed', 'Flags (must check)', 'Notes'])
-    for c in wa[1]: c.fill = fill; c.font = white
-    for n, r in enumerate(rows, 1):
-        wa.append([n, r['file'], r['status'], r['fam'], r['src'], r['how'], '; '.join(r.get('verified', [])), '; '.join(r['flags']), '; '.join(r['notes'])])
-        if r['status'] == 'REVIEW':
-            for c in wa[wa.max_row]: c.fill = yellow
-    for col, w in zip('ABCDEFGHI', [5, 52, 10, 14, 12, 52, 60, 60, 70]): wa.column_dimensions[col].width = w
-    wa.freeze_panes = 'A2'; wa.auto_filter.ref = wa.dimensions
     wb.save(out)
 
 # ------------------------------------------------------------------ main
